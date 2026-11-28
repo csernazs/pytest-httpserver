@@ -63,8 +63,25 @@ class BlockingHTTPServer(HTTPServerBase):
         port: int = DEFAULT_LISTEN_PORT,
         ssl_context: SSLContext | None = None,
         timeout: int = 30,
+        *,
+        backend: str = "werkzeug",
+        protocol: str = "http/1.1",
+        certfile: str | None = None,
+        keyfile: str | None = None,
+        ca_certs: str | None = None,
+        keyfile_password: str | None = None,
     ) -> None:
-        super().__init__(host, port, ssl_context)
+        super().__init__(
+            host,
+            port,
+            ssl_context,
+            backend=backend,
+            protocol=protocol,
+            certfile=certfile,
+            keyfile=keyfile,
+            ca_certs=ca_certs,
+            keyfile_password=keyfile_password,
+        )
         self.timeout = timeout
         self.request_queue: Queue[Request] = Queue()
         self.request_handlers: dict[Request, Queue[BlockingRequestHandler]] = {}
