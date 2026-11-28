@@ -38,7 +38,7 @@ pytest_httpserver = "pytest_httpserver.pytest_plugin"
 include = [
     { path = "tests", format = "sdist" },
     { path = "CHANGES.rst", format = "sdist" },
-    { path = "CONTRIBUTION.md", format = "sdist" },
+    { path = "CONTRIBUTING.md", format = "sdist" },
     { path = "example*.py", format = "sdist" },
     { path = "doc", format = "sdist" },
 ]

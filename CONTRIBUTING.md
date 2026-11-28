@@ -34,6 +34,61 @@ There are a few rules you are kindly asked to accept:
 
 * It may be obvious but your code should make the software better, not worse.
 
+## AI/LLM-Assisted Contributions Policy
+
+This policy is adapted from [pytest's contribution guide](https://github.com/pytest-dev/pytest/blob/main/CONTRIBUTING.rst), with thanks.
+
+*In short: every contribution must be reviewed and understood by a human who can
+stand behind it and discuss it during review.*
+
+Contributions are welcome from all developers, including those who use AI/LLM
+tools as part of their workflow. These tools are encouraged when they help with
+learning and better work. However, requirements are in place to protect the
+reviewer's limited time:
+
+**These tools are used by the maintainer.** AI/LLM tools are used and valued
+— which is why this policy is about *human effort*, not the tools. The bar is the
+one the maintainer holds themselves to: understand what is shipped, and stand behind
+it.
+
+**Real effort earns real investment.** A change that has genuinely been worked on —
+even rough or imperfect — and can be talked about is gladly reviewed and improved
+with feedback, AI-assisted or not. Engagement is asked for, not perfection.
+
+**You are responsible for your contribution.** The person submitting a pull request
+must understand the changes and be able to respond to review feedback substantively,
+not via an automated loop replaying prompts.
+
+**Purely agentic contributions are not accepted.** Pull requests generated entirely
+by AI agents, with no meaningful human review or oversight, will be closed. Every
+contribution must show that a human has reviewed, understood, and taken
+responsibility for it.
+
+**Unattended automation wastes limited review time.** Contributions showing little
+human effort — unattended agent output, bulk changes, PRs the author cannot explain
+— divert the maintainer's time from people genuinely trying to learn and build.
+Flooding any open-source project with unattended AI output is hostile to a shared
+resource.
+
+**Credit AI tools via attribution.** If AI agents helped produce your code, commits,
+PR descriptions, or comments, credit the tools used. In commit messages, use a
+`Co-authored-by` or `Assisted-by:` trailer identifying the tool and model.
+
+### Context
+
+With unsupervised agentic tools, low-quality PRs are increasingly produced without
+meaningful human review. When a human contributor is learning, time is gladly
+invested to help; with fully agentic tools, that review effort supports no one's
+growth and only diverts the maintainer's limited time.
+
+Unsupervised agentic contributions invert the benefit of these tools: instead of
+saving time, they create avoidable review work, with no accountable human iterating
+on feedback. From the maintainer's experience, coding agents must be supervised and
+checked by humans, as even modern models make subtle, time-consuming mistakes at the
+framework level. Running such tools unsupervised imposes this cost on maintainers
+without consent. This policy sets clear expectations and keeps contributions
+collaborative and sustainable.
+
 ## How to start developing
 
 * The development is arranged around a virtualenv which needs to be created by
