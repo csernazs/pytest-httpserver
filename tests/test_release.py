@@ -172,7 +172,7 @@ def test_sdist_contents(build: Build, version: str):
     subdir_contents = {
         ".": {
             "CHANGES.rst",
-            "CONTRIBUTION.md",
+            "CONTRIBUTING.md",
             "doc",
             "example_pytest.py",
             "example.py",
