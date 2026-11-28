@@ -1,8 +1,18 @@
 import pytest
 import requests
+from werkzeug import Request
+from werkzeug import Response
 
 from pytest_httpserver import HTTPServer
 from pytest_httpserver import RequestMatcher
+
+
+@pytest.mark.parametrize(("paths", "count"), [([], 0), (["/foo"], 1), (["/bar"], 0), (["/foo", "/bar", "/foo"], 2)])
+def test_count_matching_requests(paths: list[str], count: int) -> None:
+    server = HTTPServer()
+    server.log.extend((Request.from_values(path=path), Response()) for path in paths)
+
+    assert server.get_matching_requests_count(server.create_matcher("/foo")) == count
 
 
 def test_verify(httpserver: HTTPServer):

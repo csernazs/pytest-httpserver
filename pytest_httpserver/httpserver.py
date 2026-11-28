@@ -1557,7 +1557,7 @@ class HTTPServer(HTTPServerBase):  # pylint: disable=too-many-instance-attribute
         :param matcher: the matcher object to match requests
         :return: the number of log entries matching
         """
-        return len(list(self.iter_matching_requests(matcher)))
+        return sum(1 for _ in self.iter_matching_requests(matcher))
 
     def assert_request_made(self, matcher: RequestMatcher, *, count: int = 1) -> None:
         """
