@@ -1,0 +1,5 @@
+other:
+  - |
+    ``HTTPServer.get_matching_requests_count()`` now counts matching requests
+    without collecting their request/response pairs in an intermediate list,
+    reducing temporary memory use while preserving matching behavior.
