@@ -25,6 +25,12 @@ dependencies = [
     "Werkzeug >= 3.0.0",
 ]
 
+[project.optional-dependencies]
+http2 = [
+    "hypercorn",
+    "trustme",
+]
+
 [project.urls]
 Homepage = "https://github.com/csernazs/pytest-httpserver"
 Documentation = "https://pytest-httpserver.readthedocs.io/en/latest/"
@@ -81,6 +87,7 @@ requests = "*"
 types-requests = "*"
 pre-commit = "*"
 mypy = "*"
+httpx = { version = "*", extras = ["http2"] }
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]
@@ -95,6 +102,10 @@ markers = [
 [tool.mypy]
 files = ["pytest_httpserver", "scripts", "tests"]
 implicit_reexport = false
+
+[[tool.mypy.overrides]]
+module = ["hypercorn", "hypercorn.*", "trustme"]
+ignore_missing_imports = true
 
 
 [tool.black]

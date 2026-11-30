@@ -10,6 +10,10 @@ inputs:
   poetry-version:
     description: "Poetry version to use"
     required: true
+  extras:
+    description: "Optional dependency extras to install (e.g. http2)"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -25,7 +29,7 @@ runs:
         uses: actions/cache@v4
         with:
           path: .venv
-          key: venv-v4-${{ inputs.type }}-${{ runner.os }}-${{ steps.setup_python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
+          key: venv-v4-${{ inputs.type }}-${{ inputs.extras }}-${{ runner.os }}-${{ steps.setup_python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
 
       - name: Cache pre-commit
         id: cache-pre-commit
@@ -55,4 +59,4 @@ runs:
       - name: Bootstrap environment
         shell: bash
         run: |
-          make dev EXTRAS=${{ inputs.type }}
+          make dev EXTRAS=${{ inputs.type }} EXTRA=${{ inputs.extras }}

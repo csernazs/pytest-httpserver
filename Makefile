@@ -1,11 +1,12 @@
 export POETRY_VIRTUALENVS_IN_PROJECT=true
 EXTRAS ?= develop
+EXTRA ?=
 SPHINXOPTS ?= -n
 
 # do poetry install only in case if poetry.lock or pyproject.toml where updated and
 # we require a rebuilt.
 .venv/.st-venv-completed: poetry.lock pyproject.toml
-	poetry install --verbose --with $(EXTRAS)
+	poetry install --verbose --with $(EXTRAS) $(if $(EXTRA),--extras $(EXTRA),)
 	touch .venv/.st-venv-completed
 
 

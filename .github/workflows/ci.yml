@@ -99,3 +99,50 @@ jobs:
       - name: Test
         run: |
           make doc
+
+  test-import-without-http2:
+    name: Import without http2 extra
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          # `test` group does NOT pull in the `http2` extra, so hypercorn/trustme
+          # must be absent here. This job verifies the package is importable and
+          # the default (werkzeug) backend works without the optional extra.
+          type: test
+          python-version: "3.13"
+          poetry-version: ${{ env.POETRY_VERSION }}
+
+      - name: Package imports without the http2 extra
+        run: |
+          poetry run python -c "import pytest_httpserver; from pytest_httpserver.hypercorn_support import is_hypercorn_available; assert is_hypercorn_available() is False"
+          poetry run python -c "from pytest_httpserver import HTTPServer; HTTPServer()"
+
+      - name: HTTP/2 tests are skipped without the extra
+        run: |
+          poetry run pytest tests/test_http2.py --ssl -q
+
+  test-http2:
+    name: Test HTTP/2
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          # This job installs the optional `http2` extra so the HTTP/2 backend
+          # (Hypercorn) is available and the HTTP/2 tests actually run.
+          type: test
+          extras: http2
+          python-version: "3.13"
+          poetry-version: ${{ env.POETRY_VERSION }}
+
+      - name: Test HTTP/2
+        run: |
+          poetry run pytest tests/test_http2.py --ssl -v

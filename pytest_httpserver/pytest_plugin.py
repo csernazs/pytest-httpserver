@@ -45,9 +45,21 @@ def httpserver_ssl_context() -> None:
 
 
 @pytest.fixture(scope="session")
+def httpserver_backend() -> str:
+    return os.environ.get("PYTEST_HTTPSERVER_BACKEND", "werkzeug")
+
+
+@pytest.fixture(scope="session")
+def httpserver_protocol() -> str:
+    return os.environ.get("PYTEST_HTTPSERVER_PROTOCOL", "http/1.1")
+
+
+@pytest.fixture(scope="session")
 def make_httpserver(
     httpserver_listen_address: tuple[str | None, int | None],
     httpserver_ssl_context: SSLContext | None,
+    httpserver_backend: str,
+    httpserver_protocol: str,
 ) -> Generator[HTTPServer, None, None]:
     host, port = httpserver_listen_address
     if not host:
@@ -55,7 +67,13 @@ def make_httpserver(
     if not port:
         port = HTTPServer.DEFAULT_LISTEN_PORT
 
-    server = HTTPServer(host=host, port=port, ssl_context=httpserver_ssl_context)
+    server = HTTPServer(
+        host=host,
+        port=port,
+        ssl_context=httpserver_ssl_context,
+        backend=httpserver_backend,
+        protocol=httpserver_protocol,
+    )
     server.start()
     yield server
     server.clear()
@@ -80,8 +98,16 @@ def httpserver(make_httpserver: HTTPServer) -> HTTPServer:
 @pytest.fixture(scope="session")
 def make_httpserver_ipv4(
     httpserver_ssl_context: SSLContext | None,
+    httpserver_backend: str,
+    httpserver_protocol: str,
 ) -> Generator[HTTPServer, None, None]:
-    server = HTTPServer(host="127.0.0.1", port=0, ssl_context=httpserver_ssl_context)
+    server = HTTPServer(
+        host="127.0.0.1",
+        port=0,
+        ssl_context=httpserver_ssl_context,
+        backend=httpserver_backend,
+        protocol=httpserver_protocol,
+    )
     server.start()
     yield server
     server.clear()
@@ -99,8 +125,16 @@ def httpserver_ipv4(make_httpserver_ipv4: HTTPServer) -> HTTPServer:
 @pytest.fixture(scope="session")
 def make_httpserver_ipv6(
     httpserver_ssl_context: SSLContext | None,
+    httpserver_backend: str,
+    httpserver_protocol: str,
 ) -> Generator[HTTPServer, None, None]:
-    server = HTTPServer(host="::1", port=0, ssl_context=httpserver_ssl_context)
+    server = HTTPServer(
+        host="::1",
+        port=0,
+        ssl_context=httpserver_ssl_context,
+        backend=httpserver_backend,
+        protocol=httpserver_protocol,
+    )
     server.start()
     yield server
     server.clear()

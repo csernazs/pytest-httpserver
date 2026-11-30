@@ -33,6 +33,8 @@ from werkzeug.datastructures import MultiDict
 from werkzeug.serving import make_server
 
 from .bake import BakedHTTPServer
+from .hypercorn_support import HypercornBackend
+from .hypercorn_support import is_hypercorn_available
 
 if TYPE_CHECKING:
     import sys
@@ -721,6 +723,12 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         ssl_context: SSLContext | None = None,
         *,
         threaded: bool = False,
+        backend: str = "werkzeug",
+        protocol: str = "http/1.1",
+        certfile: str | None = None,
+        keyfile: str | None = None,
+        ca_certs: str | None = None,
+        keyfile_password: str | None = None,
     ) -> None:
         """
         Initializes the instance.
@@ -736,6 +744,14 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         self.ssl_context = ssl_context
         self.threaded = threaded
         self.no_handler_status_code = 500
+        self.backend = backend
+        self.protocol = protocol
+        self.certfile = certfile
+        self.keyfile = keyfile
+        self.ca_certs = ca_certs
+        self.keyfile_password = keyfile_password
+        self.client_ssl_context: SSLContext | None = None
+        self._hypercorn: Any = None
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} host={self.host} port={self.port}>"
@@ -824,7 +840,7 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         """
         Returns `True` when the server is running, otherwise `False`.
         """
-        return bool(self.server)
+        return self.server is not None or self._hypercorn is not None
 
     def start(self) -> None:
         """
@@ -847,18 +863,50 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
 
         app = Request.application(self.application)
 
-        self.server = make_server(
-            self.host,
-            self.port,
-            app,
-            ssl_context=self.ssl_context,
-            threaded=self.threaded,
-        )
+        if self.backend == "werkzeug":
+            if self.protocol == "http/2":
+                raise HTTPServerError(
+                    "HTTP/2 requires backend='hypercorn'. Install with: pip install pytest-httpserver[http2]"
+                )
+            self.server = make_server(
+                self.host,
+                self.port,
+                app,
+                ssl_context=self.ssl_context,
+                threaded=self.threaded,
+            )
 
-        self.port = self.server.port  # Update port (needed if `port` was set to 0)
-        # Explicitly make the new thread daemonic to avoid shutdown issues
-        self.server_thread = threading.Thread(target=self.thread_target, daemon=True)
-        self.server_thread.start()
+            self.port = self.server.port  # Update port (needed if `port` was set to 0)
+            # Explicitly make the new thread daemonic to avoid shutdown issues
+            self.server_thread = threading.Thread(target=self.thread_target, daemon=True)
+            self.server_thread.start()
+        elif self.backend == "hypercorn":
+            self._start_hypercorn(app)
+        else:
+            raise HTTPServerError("Unknown backend: {!r}".format(self.backend))
+
+    def _start_hypercorn(self, wsgi_app: Any) -> None:
+        if not is_hypercorn_available():
+            raise HTTPServerError(
+                "backend='hypercorn' requires the http2 extra. Install with: pip install pytest-httpserver[http2]"
+            )
+        self._hypercorn = HypercornBackend(
+            wsgi_app,
+            host=self.host,
+            port=self.port,
+            protocol=self.protocol,
+            ssl_context=self.ssl_context,
+            certfile=self.certfile,
+            keyfile=self.keyfile,
+            ca_certs=self.ca_certs,
+            keyfile_password=self.keyfile_password,
+        )
+        self._hypercorn.start()
+        self.port = self._hypercorn.port
+        if self._hypercorn.ssl_context is not None:
+            self.ssl_context = self._hypercorn.ssl_context
+        self.client_ssl_context = self._hypercorn.client_ssl_context
+        self.server_thread = self._hypercorn.thread
 
     def stop(self) -> None:
         """
@@ -870,13 +918,19 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         Only a running server can be stopped. If the sever is not running, :py:class`HTTPServerError`
         will be raised.
         """
-        assert self.server is not None
-        assert self.server_thread is not None
         if not self.is_running():
             raise HTTPServerError("Server is not running")
-        self.server.shutdown()
-        self.server_thread.join()
-        self.server = None
+        if self.backend == "werkzeug":
+            assert self.server is not None
+            assert self.server_thread is not None
+            self.server.shutdown()
+            self.server_thread.join()
+            self.server = None
+        elif self.backend == "hypercorn":
+            assert self._hypercorn is not None
+            assert self.server_thread is not None
+            self._hypercorn.stop()
+            self._hypercorn = None
         self.server_thread = None
 
     def add_assertion(self, obj: str | AssertionError) -> None:
@@ -1057,11 +1111,28 @@ class HTTPServer(HTTPServerBase):  # pylint: disable=too-many-instance-attribute
         *,
         threaded: bool = False,
         startup_timeout: float | None = None,
+        backend: str = "werkzeug",
+        protocol: str = "http/1.1",
+        certfile: str | None = None,
+        keyfile: str | None = None,
+        ca_certs: str | None = None,
+        keyfile_password: str | None = None,
     ) -> None:
         """
         Initializes the instance.
         """
-        super().__init__(host, port, ssl_context, threaded=threaded)
+        super().__init__(
+            host,
+            port,
+            ssl_context,
+            threaded=threaded,
+            backend=backend,
+            protocol=protocol,
+            certfile=certfile,
+            keyfile=keyfile,
+            ca_certs=ca_certs,
+            keyfile_password=keyfile_password,
+        )
 
         self.ordered_handlers: list[RequestHandler] = []
         self.oneshot_handlers = RequestHandlerList()
@@ -1096,7 +1167,11 @@ class HTTPServer(HTTPServerBase):  # pylint: disable=too-many-instance-attribute
         if not url.startswith(("http://", "https://")):
             raise ValueError(f"Invalid URL generated for readiness check : {url}")  # noqa: EM102
 
-        with urllib.request.urlopen(url, timeout=self.startup_timeout) as resp:  # noqa: S310
+        urlopen_kwargs: dict[str, Any] = {"timeout": self.startup_timeout}
+        if self.client_ssl_context is not None:
+            urlopen_kwargs["context"] = self.client_ssl_context
+
+        with urllib.request.urlopen(url, **urlopen_kwargs) as resp:  # noqa: S310
             if resp.status != HTTPStatus.OK.value or resp.read() != b"OK":
                 raise HTTPServerError("Readiness check failed with status code: {}".format(resp.status))
 
