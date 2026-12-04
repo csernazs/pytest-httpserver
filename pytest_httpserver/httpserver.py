@@ -870,10 +870,10 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         Only a running server can be stopped. If the sever is not running, :py:class`HTTPServerError`
         will be raised.
         """
-        assert self.server is not None
-        assert self.server_thread is not None
         if not self.is_running():
             raise HTTPServerError("Server is not running")
+        assert self.server is not None
+        assert self.server_thread is not None
         self.server.shutdown()
         self.server_thread.join()
         self.server = None

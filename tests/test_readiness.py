@@ -122,3 +122,18 @@ def test_readiness_failure_stops_server() -> None:
         server.start()
 
     assert not server.is_running()
+
+
+@pytest.mark.parametrize("start_before_stop", [False, True])
+def test_stop_inactive_server_raises_httpserver_error(*, start_before_stop: bool) -> None:
+    server = HTTPServer()
+    if start_before_stop:
+        server.start()
+        server.stop()
+
+    with pytest.raises(HTTPServerError, match="Server is not running"):
+        server.stop()
+
+    assert not server.is_running()
+    assert server.server is None
+    assert server.server_thread is None
