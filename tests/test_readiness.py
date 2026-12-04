@@ -1,9 +1,13 @@
+import socket
+import threading
 from collections.abc import Generator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import requests
 
+import pytest_httpserver.httpserver as httpserver_module
 from pytest_httpserver.httpserver import HTTPServer
 from pytest_httpserver.httpserver import HTTPServerError
 
@@ -122,3 +126,46 @@ def test_readiness_failure_stops_server() -> None:
         server.start()
 
     assert not server.is_running()
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_thread_start_failure_releases_server(monkeypatch: pytest.MonkeyPatch, *, cleanup_fails: bool) -> None:
+    server = HTTPServer(host="127.0.0.1")
+    startup_error = RuntimeError("Simulated thread start failure")
+    cleanup_error = RuntimeError("Simulated server close failure")
+    started_server_close = None
+
+    class FailingThread(threading.Thread):
+        def start(self) -> None:
+            nonlocal started_server_close
+            started_server = server.server
+            assert started_server is not None
+            started_server_close = started_server.server_close
+
+            if cleanup_fails:
+
+                def close_then_fail() -> None:
+                    started_server_close()
+                    raise cleanup_error
+
+                monkeypatch.setattr(started_server, "server_close", close_then_fail)
+            raise startup_error
+
+    monkeypatch.setattr(httpserver_module, "threading", SimpleNamespace(Thread=FailingThread))
+
+    try:
+        with pytest.raises(RuntimeError, match="Simulated thread start failure") as exc:
+            server.start()
+
+        assert exc.value is startup_error
+        assert exc.value.__cause__ is (cleanup_error if cleanup_fails else None)
+        assert not server.is_running()
+        assert server.server is None
+        assert server.server_thread is None
+        with socket.socket() as probe:
+            probe.bind((server.host, server.port))
+    finally:
+        if server.server is not None and started_server_close is not None:
+            started_server_close()
+            server.server = None
+            server.server_thread = None
