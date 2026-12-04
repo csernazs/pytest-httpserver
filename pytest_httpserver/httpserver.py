@@ -858,7 +858,17 @@ class HTTPServerBase(abc.ABC):  # pylint: disable=too-many-instance-attributes
         self.port = self.server.port  # Update port (needed if `port` was set to 0)
         # Explicitly make the new thread daemonic to avoid shutdown issues
         self.server_thread = threading.Thread(target=self.thread_target, daemon=True)
-        self.server_thread.start()
+        try:
+            self.server_thread.start()
+        except BaseException as startup_error:
+            try:
+                self.server.server_close()
+            except BaseException as cleanup_error:
+                raise startup_error from cleanup_error
+            finally:
+                self.server = None
+                self.server_thread = None
+            raise
 
     def stop(self) -> None:
         """
